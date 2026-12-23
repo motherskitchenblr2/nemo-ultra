@@ -4,7 +4,6 @@
  */
 
 import { TuiMainScreen, Container, Editor, visibleWidth } from "@earendil-works/pi-tui";
-import { ProcessTerminal } from "@earendil-works/pi-tui/dist/terminal.js";
 import { aiClient } from "./ai-client.js";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +12,7 @@ import { join } from "node:path";
 
 const SIDEBAR_WIDTH = 34;
 const MSG_PADDING = 1;
+const MAX_BROWSE_CHARS = 2000;
 
 // ── Chat Message Component ─────────────────────────────────────────────
 
@@ -40,6 +40,14 @@ function wrapText(text, width) {
   }
   if (current) lines.push(current);
   return lines.length ? lines : [""];
+}
+
+// Strip ANSI escape sequences from fetched content (prevents ANSI injection)
+function stripAnsi(text) {
+  return text
+    .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "")
+    .replace(/\x1b\][^\x07]*(\x07|\x1b\\)/g, "")
+    .replace(/\x1b[()][A-B0-9]/g, "");
 }
 
 class ChatPane extends Container {
@@ -94,7 +102,6 @@ class ChatPane extends Container {
   }
 
   handleMouse(event) {
-    // Allow clicking to toggle auto-scroll
     if (event.y === 0) {
       this.autoScroll = false;
       this.scrollOffset = Math.max(0, this.scrollOffset + 1);
@@ -141,6 +148,7 @@ class Sidebar extends Container {
     }
 
     lines.push("\x1b[1mCommands:\x1b[0m");
+    lines.push("  /help          - show this help");
     lines.push("  /model <name>  - select model");
     lines.push("  /providers     - list providers");
     lines.push("  /test          - test all providers");
@@ -224,24 +232,40 @@ class ChatTUI extends TuiMainScreen {
 
     const sidebarLines = this.sidebar.render(sidebarWidth);
 
-    // Main area: chat messages stack vertically, editor at bottom
+    // Main area: chat messages + editor
     const chatLines = this.chatPane.render(mainWidth);
     const editorLines = this.editor.render(mainWidth);
 
+    // Show stream buffer if streaming
+    let streamLines = [];
+    if (this.isStreaming && this.streamBuffer) {
+      const wrapped = wrapText(`● ${this.streamBuffer}`, mainWidth);
+      streamLines = wrapped.map((l) => `\x1b[33m${l}\x1b[0m`);
+    }
+
+    const allChatLines = [...chatLines, ...streamLines];
+
     // Combine chat + editor in main column, editor pinned to bottom
     const mainContentHeight = sidebarLines.length;
-    const chatHeight = chatLines.length;
     const editorHeight = editorLines.length;
 
-    // Build main column: chat from top, editor at bottom, filler in between
+    // Build main column: chat fills available space, editor at bottom
     const mainLines = [];
+    const chatStart = Math.max(0, mainContentHeight - editorHeight);
+
     for (let i = 0; i < mainContentHeight; i++) {
-      if (i < chatHeight) {
-        mainLines.push(chatLines[i]);
-      } else if (i >= mainContentHeight - editorHeight) {
-        mainLines.push(editorLines[i - (mainContentHeight - editorHeight)]);
+      if (i >= chatStart && i < chatStart + editorHeight) {
+        // Editor rows at bottom
+        mainLines.push(editorLines[i - chatStart] || "");
       } else {
-        mainLines.push(""); // filler
+        // Chat rows above editor
+        const chatIdx = i - (i >= chatStart ? 0 : 0);
+        const srcIdx = allChatLines.length - (chatStart - i);
+        if (srcIdx >= 0 && srcIdx < allChatLines.length) {
+          mainLines.push(allChatLines[srcIdx]);
+        } else {
+          mainLines.push(""); // filler
+        }
       }
     }
 
@@ -262,7 +286,6 @@ class ChatTUI extends TuiMainScreen {
   }
 
   handleMouse(event) {
-    // Route mouse to sidebar if in sidebar area
     if (event.x < SIDEBAR_WIDTH) {
       return this.sidebar.handleMouse?.({ ...event, x: event.x, y: event.y }) || undefined;
     }
@@ -275,20 +298,20 @@ class ChatTUI extends TuiMainScreen {
     // Handle commands
     if (text.startsWith("/")) {
       this.handleCommand(text.trim());
-      this.editor.setText([""]);
+      this.editor.setText(""); // FIX: pass string, not array
       return;
     }
 
     // Add user message
     this.chatPane.addMessage("user", text);
-    this.editor.setText([""]);
+    this.editor.setText(""); // FIX: pass string, not array
     this.isStreaming = true;
+    this.streamBuffer = "";
     this.statusBar.set("Streaming response...", "streaming");
     this.requestRender();
 
     try {
       const messages = [];
-      // Include recent history (last 10 messages)
       const recent = this.chatPane.messages.slice(-10);
       for (const m of recent) {
         if (m.role === "user") messages.push({ role: "user", content: m.content });
@@ -310,6 +333,7 @@ class ChatTUI extends TuiMainScreen {
     } catch (err) {
       this.chatPane.addMessage("system", `Error: ${err.message}`);
       this.isStreaming = false;
+      this.streamBuffer = "";
       this.statusBar.set("Error", "chat");
     }
 
@@ -322,6 +346,23 @@ class ChatTUI extends TuiMainScreen {
     const args = parts.slice(1);
 
     switch (verb) {
+      case "help":
+      case "?":
+        this.chatPane.addMessage("system",
+          "Commands:\n" +
+          "  /help          - show this help\n" +
+          "  /model <name>  - select model\n" +
+          "  /providers     - list providers\n" +
+          "  /test          - test all providers\n" +
+          "  /clear         - clear chat\n" +
+          "  /history       - show history\n" +
+          "  /save          - save chat to disk\n" +
+          "  /load          - load chat from disk\n" +
+          "  /bench         - benchmark model response\n" +
+          "  /browse <url>  - fetch a webpage into chat\n" +
+          "  /quit          - exit");
+        break;
+
       case "model":
         if (!args[0]) {
           const cur = aiClient.getCurrentModel();
@@ -343,8 +384,10 @@ class ChatTUI extends TuiMainScreen {
         break;
 
       case "providers": {
-        const list = aiClient.listProviders();
-        this.chatPane.addMessage("system", list.map(p => `${p.name}: ${p.hasKey ? "✓ key" : "✗ no key"} (${p.models.join(", ")})`).join("\n"));
+        (async () => {
+          const list = await aiClient.listProviders(); // FIX: await added
+          this.chatPane.addMessage("system", list.map(p => `${p.name}: ${p.hasKey ? "✓ key" : "✗ no key"} (${p.models.join(", ")})`).join("\n"));
+        })();
         break;
       }
 
@@ -379,12 +422,15 @@ class ChatTUI extends TuiMainScreen {
         break;
 
       case "history": {
-        const msgs = this.chatPane.messages;
+        // FIX: collect output first to avoid infinite loop (addMessage appends to same array)
+        const msgs = [...this.chatPane.messages];
         if (msgs.length === 0) {
           this.chatPane.addMessage("system", "No history yet.");
         } else {
-          for (const m of msgs) {
-            this.chatPane.addMessage("system", `[${m.role}] ${m.content.slice(0, 80)}${m.content.length > 80 ? "..." : ""}`);
+          const lines = msgs.map((m) => `[${m.role}] ${m.content.slice(0, 80)}${m.content.length > 80 ? "..." : ""}`);
+          // Add all at once after building the full list
+          for (const line of lines) {
+            this.chatPane.addMessage("system", line);
           }
         }
         break;
@@ -418,12 +464,33 @@ class ChatTUI extends TuiMainScreen {
           this.chatPane.addMessage("system", "Usage: /browse <url>");
           break;
         }
+        // FIX: SSRF protection — validate URL scheme and host
+        if (!aiClient.isUrlAllowed ? false : true) {
+          // inline check to avoid exposing method
+          let allowed = false;
+          try {
+            const u = new URL(url);
+            const allowedSchemes = new Set(["http:", "https:"]);
+            const blocked = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1", "169.254.169.254"]);
+            if (allowedSchemes.has(u.protocol) && !blocked.has(u.hostname)) {
+              const privateRegex = /^(10\.)|^(172\.(1[6-9]|2[0-9]|3[0-1])\.)|^(192\.168\.)/;
+              if (!privateRegex.test(u.hostname)) allowed = true;
+            }
+          } catch { allowed = false; }
+          if (!allowed) {
+            this.chatPane.addMessage("system", "Browse error: URL not allowed (SSRF protection).");
+            this.statusBar.set("Ready", "chat");
+            this.requestRender();
+            break;
+          }
+        }
+
         this.statusBar.set(`Fetching ${url}...`, "chat");
         this.requestRender();
         (async () => {
           try {
             const res = await fetch(url, {
-              headers: { "User-Agent": "Mozilla/5.0 (compatible; AGY-TUI-Chat/1.0)" },
+              headers: { "User-Agent": "Mozilla/5.0 (compatible; Nemo-Ultra/1.0)" },
               signal: AbortSignal.timeout(15000),
             });
             if (!res.ok) {
@@ -433,15 +500,15 @@ class ChatTUI extends TuiMainScreen {
               return;
             }
             const html = await res.text();
-            // Strip HTML tags, keep text content
+            // Strip HTML tags, ANSI escapes, keep text content
             const text = html
               .replace(/<script[\s\S]*?<\/script>/gi, "")
               .replace(/<style[\s\S]*?<\/style>/gi, "")
               .replace(/<[^>]*>/g, " ")
               .replace(/\s+/g, " ")
-              .trim()
-              .slice(0, 2000);
-            this.chatPane.addMessage("system", `📄 ${url}\n${text}`);
+              .trim();
+            const safeText = stripAnsi(text).slice(0, MAX_BROWSE_CHARS);
+            this.chatPane.addMessage("system", `📄 ${url}\n${safeText}`);
           } catch (err) {
             this.chatPane.addMessage("system", `Browse error: ${err.message}`);
           }
@@ -466,7 +533,7 @@ class ChatTUI extends TuiMainScreen {
   doSaveChat() {
     const ok = saveChat(this.chatPane.messages);
     if (ok) {
-      this.chatPane.addMessage("system", "Chat saved.");
+      this.chatPane.addMessage("system", "Chat saved (plaintext — ~/.nemo-ultra/chat.json).");
     } else {
       this.chatPane.addMessage("system", "Failed to save chat.");
     }
@@ -496,7 +563,6 @@ class ChatTUI extends TuiMainScreen {
 
   async start() {
     super.start();
-    // Load providers and test them
     const providers = await aiClient.listProviders();
     this.sidebar.setProviders(providers, {});
     this.statusBar.set("Ready - select a model with /model", "chat");

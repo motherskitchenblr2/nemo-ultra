@@ -1,5 +1,7 @@
 # AGY-TUI Chat
 
+by **motherskitchenblr2**
+
 Terminal AI chat client built on [@earendil-works/pi-tui](https://github.com/earendil-works/pi) with free AI providers. Runs entirely in your terminal — no browser, no X11, no API key required for free-tier models.
 
 ## Features

@@ -124,6 +124,7 @@ class Sidebar extends Container {
   render(width) {
     const lines = [];
     lines.push("\x1b[1m\x1b[34mAGY-TUI Chat\x1b[0m");
+    lines.push("\x1b[2mby motherskitchenblr2\x1b[0m");
     lines.push("");
     lines.push("\x1b[1mProviders:\x1b[0m");
 

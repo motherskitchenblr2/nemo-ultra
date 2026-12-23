@@ -3,7 +3,7 @@
   "name": "AGY-TUI Chat",
   "version": "1.0.0",
   "description": "Terminal AI chat client built on pi-tui with free AI providers (Groq, OpenRouter, CheaperInference).",
-  "author": "AGY-TUI",
+  "author": "motherskitchenblr2",
   "type": "command",
   "command": "node index.js",
   "cwd": "/root/agy-tui-chat",

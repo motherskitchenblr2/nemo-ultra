@@ -1,5 +1,5 @@
 /**
- * AGY-TUI Chat - Terminal AI Chat Client
+ * Nemo-Ultra / The-Super - Terminal AI Chat Client
  * Built on @earendil-works/pi-tui (fixed & validated)
  */
 
@@ -123,8 +123,8 @@ class Sidebar extends Container {
 
   render(width) {
     const lines = [];
-    lines.push("\x1b[1m\x1b[34mAGY-TUI Chat\x1b[0m");
-    lines.push("\x1b[2mby motherskitchenblr2\x1b[0m");
+    lines.push("\x1b[1m\x1b[34mNemo-Ultra / The-Super\x1b[0m");
+    lines.push("\x1b[2mby thetoey\x1b[0m");
     lines.push("");
     lines.push("\x1b[1mProviders:\x1b[0m");
 
@@ -529,7 +529,7 @@ class ChatTUI extends TuiMainScreen {
 
 // ── Persistence ────────────────────────────────────────────────────────
 
-const DATA_DIR = join(process.env.HOME || process.env.USERPROFILE || "/tmp", ".agy-tui-chat");
+const DATA_DIR = join(process.env.HOME || process.env.USERPROFILE || "/tmp", ".nemo-ultra");
 
 function ensureDataDir() {
   if (!existsSync(DATA_DIR)) {

@@ -1,8 +1,10 @@
-# AGY-TUI Chat Skill
+# Nemo-Ultra / The-Super Skill
 
-by **motherskitchenblr2**
+by **thetoey**
 
-Terminal AI chat client built on `@earendil-works/pi-tui` with free AI providers. Runs entirely in your terminal — no browser, no X11, no API key required for free-tier models.
+Nemo-Ultra / The-Super — Terminal AI chat client built on `@earendil-works/pi-tui` with free AI providers. Runs entirely in your terminal — no browser, no X11, no API key required for free-tier models.
+
+Built as an open-source tool for humanity.
 
 ## What it does
 
@@ -21,9 +23,10 @@ Launches a split-pane TUI chat client in your terminal:
 | `/providers` | List all providers and their status |
 | `/test` | Test all provider endpoints |
 | `/clear` | Clear the chat |
-| `/save` | Save chat to `~/.agy-tui-chat/chat.json` |
+| `/save` | Save chat to `~/.nemo-ultra/chat.json` |
 | `/load` | Load chat from disk |
 | `/bench [model]` | Benchmark model response time |
+| `/browse [url]` | Fetch a webpage into chat |
 | `/history` | Show recent message history |
 | `/quit` | Exit |
 
@@ -38,7 +41,7 @@ Launches a split-pane TUI chat client in your terminal:
 ## Install
 
 ```bash
-cd /root/agy-tui-chat
+cd /root/nemo-ultra
 npm install
 ```
 
@@ -65,3 +68,7 @@ Add keys to `/root/.secvibe/auth.json`:
 ## Platform
 
 Works on android-arm64/Termux (pure Node.js, no native binaries).
+
+## License
+
+MIT — Open source for humanity, by **thetoey**.

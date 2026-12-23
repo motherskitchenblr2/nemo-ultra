@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AGY-TUI Chat - Entry point
+ * Nemo-Ultra / The-Super - Entry point
  * Terminal AI chat client using pi-tui + free AI providers
  */
 

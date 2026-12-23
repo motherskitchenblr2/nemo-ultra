@@ -1,20 +1,20 @@
 {
-  "name": "agy-tui-chat",
+  "name": "nemo-ultra",
   "version": "1.0.0",
-  "description": "Terminal AI chat client built on @earendil-works/pi-tui with free AI providers (Groq, OpenRouter, CheaperInference)",
+  "description": "Nemo-Ultra / The-Super - Terminal AI chat client built on @earendil-works/pi-tui with free AI providers (Groq, OpenRouter, CheaperInference)",
   "type": "module",
   "bin": {
-    "agy-chat": "./index.js"
+    "nemo-ultra": "./index.js"
   },
   "scripts": {
     "start": "node index.js"
   },
   "keywords": ["chat", "ai", "tui", "terminal", "groq", "openrouter"],
-  "author": "motherskitchenblr2",
+  "author": "thetoey",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/motherskitchenblr2/agy-tui-chat.git"
+    "url": "https://github.com/thetoey/nemo-ultra.git"
   },
   "dependencies": {
     "@earendil-works/pi-tui": "file:../.secvibe/cli/versions/0.1.5/node_modules/@earendil-works/pi-tui"

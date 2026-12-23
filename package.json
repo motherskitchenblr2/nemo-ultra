@@ -1,0 +1,12 @@
+{
+  "name": "agy-tui-chat",
+  "version": "0.1.0",
+  "description": "Terminal AI chat client using pi-tui + free AI providers",
+  "type": "module",
+  "bin": {
+    "agy-chat": "./index.js"
+  },
+  "dependencies": {
+    "@earendil-works/pi-tui": "file:../.secvibe/cli/versions/0.1.5/node_modules/@earendil-works/pi-tui"
+  }
+}

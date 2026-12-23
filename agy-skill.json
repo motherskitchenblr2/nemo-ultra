@@ -1,0 +1,16 @@
+{
+  "id": "agy-tui-chat",
+  "name": "AGY-TUI Chat",
+  "version": "1.0.0",
+  "description": "Terminal AI chat client built on pi-tui with free AI providers (Groq, OpenRouter, CheaperInference).",
+  "author": "AGY-TUI",
+  "type": "command",
+  "command": "node index.js",
+  "cwd": "/root/agy-tui-chat",
+  "keywords": ["chat", "ai", "tui", "terminal", "groq", "openrouter"],
+  "platforms": ["linux", "android"],
+  "requiresNetwork": true,
+  "config": {
+    "authFile": "/root/.secvibe/auth.json"
+  }
+}
